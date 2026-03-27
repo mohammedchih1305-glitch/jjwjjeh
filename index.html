@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام المشرف التربوي - إدارة القوائم</title>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #27ae60;
+            --pdf-color: #e74c3c;
+            --dark: #2c3e50;
+            --bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 0;
+            color: var(--dark);
+        }
+
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: 900;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .container {
+            padding: 15px;
+            max-width: 700px;
+            margin: auto;
+        }
+
+        .setup-section {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex-grow: 1;
+            padding: 12px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            font-family: 'Cairo';
+            outline: none;
+        }
+
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            font-family: 'Cairo';
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 13px;
+        }
+
+        .btn-add-dept { background: var(--primary); flex-shrink: 0; }
+        .btn-close { background: #666; }
+        .btn-add-row { background: var(--secondary); }
+        .btn-image { background: #3498db; }
+        .btn-pdf { background: var(--pdf-color); }
+        .btn:active { transform: scale(0.95); }
+
+        .class-card {
+            background: white;
+            padding: 18px;
+            margin-bottom: 12px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-right: 8px solid var(--primary);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+
+        .class-info { flex-grow: 1; cursor: pointer; }
+
+        #editorOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: white;
+            z-index: 2000;
+            overflow-y: auto;
+        }
+
+        .toolbar {
+            position: sticky;
+            top: 0;
+            background: #f1f3f4;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            border-bottom: 2px solid #ddd;
+            z-index: 2001;
+        }
+
+        #captureArea { 
+            padding: 20px; 
+            background: white; 
+        }
+
+        .doc-header { 
+            text-align: center; 
+            border-bottom: 2px solid #000; 
+            margin-bottom: 20px; 
+            padding-bottom: 10px; 
+        }
+
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+        }
+        
+        th, td { 
+            border: 1px solid #000; 
+            padding: 8px 4px; 
+            text-align: center; 
+            font-size: 13px;
+        }
+
+        th { background: #f2f2f2; }
+
+        .date-input {
+            border: none;
+            background: transparent;
+            font-family: 'Cairo';
+            width: 100%;
+            text-align: center;
+            outline: none;
+        }
+
+        .del-col { color: #e74c3c; font-weight: bold; cursor: pointer; }
+
+        [contenteditable="true"]:focus { background: #f0f7ff; outline: none; }
+    </style>
+</head>
+<body>
+
+<header>نظام المشرف التربوي - إدارة القوائم</header>
+
+<div class="container">
+    <div class="setup-section">
+        <input type="text" id="newDeptName" placeholder="اسم القسم...">
+        <button class="btn btn-add-dept" onclick="addDepartment()">➕ إضافة</button>
+    </div>
+    <div id="classList"></div>
+</div>
+
+<div id="editorOverlay">
+    <div class="toolbar">
+        <button class="btn btn-add-row" onclick="addNewStudent()">➕ طالب جديد</button>
+        <button class="btn btn-close" onclick="closeEditor()">❌ خروج</button>
+        <button class="btn btn-image" onclick="saveAsImage()">📸 حفظ كصورة</button>
+        <button class="btn btn-pdf" onclick="saveAsPDF()">📄 تحميل PDF</button>
+    </div>
+
+    <div id="captureArea">
+        <div class="doc-header">
+            <h3 style="margin:0;">الجمهورية الجزائرية الديمقراطية الشعبية</h3>
+            <h2 id="viewTitle" style="margin:10px 0;">قائمة القسم</h2>
+        </div>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 8%">رقم</th>
+                    <th style="width: 30%">اللقب</th>
+                    <th style="width: 30%">الاسم</th>
+                    <th style="width: 24%">تاريخ الميلاد</th>
+                    <th class="del-btn-head" style="width: 8%">حذف</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let supervisorData = JSON.parse(localStorage.getItem('edu_supervisor_v3')) || {};
+    let currentDept = '';
+
+    updateClassListUI();
+
+    function addDepartment() {
+        const name = document.getElementById('newDeptName').value.trim();
+        if (!name || supervisorData[name]) return;
+        supervisorData[name] = [];
+        saveToLocal();
+        updateClassListUI();
+        document.getElementById('newDeptName').value = '';
+    }
+
+    function updateClassListUI() {
+        const listDiv = document.getElementById('classList');
+        listDiv.innerHTML = '';
+        for (let name in supervisorData) {
+            const card = document.createElement('div');
+            card.className = 'class-card';
+            card.innerHTML = `
+                <div class="class-info" onclick="openEditor('${name}')">
+                    <strong>${name}</strong>
+                    <small>الطلاب: ${supervisorData[name].length}</small>
+                </div>
+                <span style="cursor:pointer" onclick="deleteDepartment('${name}')">🗑️</span>
+            `;
+            listDiv.appendChild(card);
+        }
+    }
+
+    function deleteDepartment(name) {
+        if(confirm(`حذف قسم ${name}؟`)) {
+            delete supervisorData[name];
+            saveToLocal();
+            updateClassListUI();
+        }
+    }
+
+    function openEditor(name) {
+        currentDept = name;
+        document.getElementById('viewTitle').innerText = "قائمة قسم: " + name;
+        renderStudentsTable();
+        document.getElementById('editorOverlay').style.display = 'block';
+    }
+
+    function renderStudentsTable() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        supervisorData[currentDept].forEach((std, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td contenteditable="true" oninput="updateStudent(${index}, 0, this.innerText)">${std[0] || (index+1)}</td>
+                <td contenteditable="true" oninput="updateStudent(${index}, 1, this.innerText)">${std[1]}</td>
+                <td contenteditable="true" oninput="updateStudent(${index}, 2, this.innerText)">${std[2]}</td>
+                <td><input type="date" class="date-input" value="${std[3]}" onchange="updateStudent(${index}, 3, this.value)"></td>
+                <td class="del-col" onclick="deleteStudent(${index})">✕</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function addNewStudent() {
+        supervisorData[currentDept].push(["", "", "", ""]);
+        renderStudentsTable();
+        saveToLocal();
+    }
+
+    function updateStudent(rowIdx, colIdx, val) {
+        supervisorData[currentDept][rowIdx][colIdx] = val;
+        saveToLocal();
+    }
+
+    function deleteStudent(index) {
+        supervisorData[currentDept].splice(index, 1);
+        renderStudentsTable();
+        saveToLocal();
+    }
+
+    function saveToLocal() {
+        localStorage.setItem('edu_supervisor_v3', JSON.stringify(supervisorData));
+    }
+
+    function closeEditor() {
+        document.getElementById('editorOverlay').style.display = 'none';
+        updateClassListUI();
+    }
+
+    // وظيفة حفظ الصورة
+    function saveAsImage() {
+        toggleUIElements(false);
+        html2canvas(document.querySelector("#captureArea"), { scale: 2 }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `قائمة_${currentDept}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+            toggleUIElements(true);
+        });
+    }
+
+    // وظيفة تحميل PDF الجديد 📄
+    function saveAsPDF() {
+        toggleUIElements(false);
+        const element = document.getElementById('captureArea');
+        const opt = {
+            margin: 10,
+            filename: `قائمة_${currentDept}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        
+        html2pdf().set(opt).from(element).save().then(() => {
+            toggleUIElements(true);
+        });
+    }
+
+    function toggleUIElements(show) {
+        const display = show ? 'table-cell' : 'none';
+        document.querySelectorAll('.del-col, .del-btn-head').forEach(el => el.style.display = display);
+    }
+</script>
+
+</body>
+</html>
